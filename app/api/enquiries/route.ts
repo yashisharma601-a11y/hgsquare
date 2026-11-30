@@ -87,19 +87,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!email || typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
-      errors.email = "Please enter a valid email address.";
+    // Email validation (optional in quick popup, validated if entered)
+    if (email && typeof email === "string" && email.trim().length > 0) {
+      if (!EMAIL_REGEX.test(email.trim())) {
+        errors.email = "Please enter a valid email address.";
+      }
     }
 
     if (!enquiryType) {
       errors.enquiryType = "Please select an enquiry type.";
     }
 
-    if (!message || typeof message !== "string" || message.trim().length < 3) {
-      errors.message = "Please write your message or enquiry details.";
-    }
+    // Message validation: default if blank
+    const sanitizedMessage =
+      message && typeof message === "string" && message.trim().length > 0
+        ? message.trim()
+        : `Website enquiry regarding ${enquiryType || "Property"}.`;
 
-    if (consent !== true) {
+    if (consent === false) {
       errors.consent = "Please agree to be contacted by HG Square Realtors.";
     }
 
@@ -114,7 +119,7 @@ export async function POST(req: NextRequest) {
     const newEnquiry = await createEnquiry({
       fullName: fullName.trim(),
       mobile: mobile.trim(),
-      email: email.trim().toLowerCase(),
+      email: email && typeof email === "string" && email.trim() ? email.trim().toLowerCase() : "not-provided@client.local",
       whatsappNumber: whatsappNumber ? whatsappNumber.trim() : undefined,
       city: city && city.trim() ? city.trim() : "Meerut",
       contactMethod: contactMethod || "Call",
@@ -132,7 +137,7 @@ export async function POST(req: NextRequest) {
       additionalDescription: additionalDescription || undefined,
       monthlyRentalBudget: monthlyRentalBudget || undefined,
       subject: subject ? subject.trim() : undefined,
-      message: message.trim(),
+      message: sanitizedMessage,
       siteVisitDate: siteVisitDate || undefined,
       preferredContactTime: preferredContactTime || "Anytime",
       consent: true,

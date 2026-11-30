@@ -1,11 +1,21 @@
 export type ListingType = "For Sale" | "For Rent";
-export type PropertyStatus = "Available" | "Sold" | "Rented" | "Under Negotiation";
+export type PropertyStatus =
+  | "Available"
+  | "Sold"
+  | "Rented"
+  | "Under Construction"
+  | "Unavailable"
+  | "Under Negotiation";
 export type FurnishingStatus = "Furnished" | "Semi-Furnished" | "Unfurnished";
 export type PossessionStatus = "Ready to Move" | "Under Construction" | "Immediate";
 export type OwnershipType = "Freehold" | "Leasehold" | "Co-operative Society" | "Power of Attorney";
 
 export interface Property {
   id: string;
+  propertyId?: string; // e.g. HG-MBD-001
+  slug?: string;
+  isFeatured?: boolean;
+
   // Basic Information
   title: string;
   description: string;
@@ -72,11 +82,13 @@ export interface AdminStats {
 
 export interface PropertyFilters {
   city?: string;
+  location?: string;
   propertyType?: string;
   listingType?: string;
   status?: string;
   minPrice?: number;
   maxPrice?: number;
+  bhk?: string;
   search?: string;
   sortBy?: "latest" | "price-asc" | "price-desc";
 }

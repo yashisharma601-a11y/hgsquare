@@ -1,243 +1,472 @@
+import { query } from "./db";
+import { Property, AdminStats, PropertyFilters } from "./types";
 import fs from "fs";
 import path from "path";
-import { Property, AdminStats, PropertyFilters } from "./types";
 
 const DATA_FILE = path.join(process.cwd(), "data", "properties.json");
 
-export const sampleMeerutProperty: Property = {
-  id: "prop-meerut-001",
-  title: "Premium 3 BHK Luxury Residential House",
-  description:
-    "An exquisitely designed 3 BHK independent residential duplex house situated in the prime, prestigious locality of Shastri Nagar, Meerut. Featuring grand high ceilings, expansive balconies, modern modular kitchen, luxury bath fittings, private garden entrance, and covered parking. Designed for elevated family living with serene surroundings and seamless connectivity.",
-  propertyType: "Residential House",
-  listingType: "For Sale",
-  propertyStatus: "Available",
-  isPublished: true,
-
-  city: "Meerut",
-  locality: "Shastri Nagar",
-  fullAddress: "Plot No. 42, Block B, Shastri Nagar, Meerut, Uttar Pradesh",
-  state: "Uttar Pradesh",
-  pinCode: "250004",
-  mapUrl: "https://maps.google.com/?q=Shastri+Nagar+Meerut",
-
-  price: 8500000,
-  isNegotiable: true,
-  maintenanceCharges: "₹1,500 / month",
-  bookingAmount: "₹5,00,000",
-
-  bedrooms: "3 BHK",
-  bathrooms: 3,
-  balconies: 2,
-  builtUpArea: 1800,
-  carpetArea: 1550,
-  plotArea: "150 Sq. Yards",
-  propertyAge: "2 Years",
-  floorNumber: "Ground + 1",
-  totalFloors: "2 Floors",
-  furnishing: "Semi-Furnished",
-  parking: "Available",
-  facing: "East",
-  possession: "Ready to Move",
-  ownershipType: "Freehold",
-
-  amenities: [
-    "Garden",
-    "Security",
-    "CCTV",
-    "Power Backup",
-    "Water Supply",
-    "Parking",
-    "Gated Community",
-  ],
-
-  images: [
-    "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=80",
-  ],
-  featuredImage:
-    "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
-
-  contactPerson: "HG Square Meerut Desk",
-  contactPhone: "+91 [Contact Number]",
-  contactEmail: "meerut@hgsquarerealtors.com",
-
-  isSampleDemo: true,
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
-
-function ensureDataFile(): Property[] {
-  try {
-    const dir = path.dirname(DATA_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-
-    if (!fs.existsSync(DATA_FILE)) {
-      const initialData: Property[] = [sampleMeerutProperty];
-      fs.writeFileSync(DATA_FILE, JSON.stringify(initialData, null, 2), "utf-8");
-      return initialData;
-    }
-
-    const content = fs.readFileSync(DATA_FILE, "utf-8");
-    if (!content.trim()) {
-      const initialData: Property[] = [sampleMeerutProperty];
-      fs.writeFileSync(DATA_FILE, JSON.stringify(initialData, null, 2), "utf-8");
-      return initialData;
-    }
-
-    return JSON.parse(content) as Property[];
-  } catch (error) {
-    console.error("Error accessing property data store:", error);
-    return [sampleMeerutProperty];
-  }
+// Helper: map a PostgreSQL row (snake_case) to Property interface (camelCase)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapRowToProperty(row: any): Property {
+  return {
+    id: row.id,
+    propertyId: row.property_id || undefined,
+    slug: row.slug || undefined,
+    isFeatured: Boolean(row.is_featured),
+    title: row.title,
+    description: row.description || "",
+    propertyType: row.property_type,
+    listingType: row.listing_type,
+    propertyStatus: row.property_status || "Available",
+    isPublished: Boolean(row.is_published),
+    city: row.city,
+    locality: row.locality,
+    fullAddress: row.full_address,
+    state: row.state,
+    pinCode: row.pin_code,
+    mapUrl: row.map_url || undefined,
+    price: Number(row.price),
+    isNegotiable: Boolean(row.is_negotiable),
+    maintenanceCharges: row.maintenance_charges || undefined,
+    bookingAmount: row.booking_amount || undefined,
+    bedrooms: row.bedrooms || "",
+    bathrooms: Number(row.bathrooms || 1),
+    balconies: Number(row.balconies || 0),
+    builtUpArea: Number(row.built_up_area),
+    carpetArea: row.carpet_area ? Number(row.carpet_area) : undefined,
+    plotArea: row.plot_area || "N/A",
+    propertyAge: row.property_age || "New",
+    floorNumber: row.floor_number || "Ground Floor",
+    totalFloors: row.total_floors || "1 Floor",
+    furnishing: row.furnishing || "Unfurnished",
+    parking: row.parking || "Available",
+    facing: row.facing || "North",
+    possession: row.possession || "Ready to Move",
+    ownershipType: row.ownership_type || "Freehold",
+    amenities: Array.isArray(row.amenities)
+      ? row.amenities
+      : typeof row.amenities === "string"
+      ? JSON.parse(row.amenities)
+      : [],
+    images: Array.isArray(row.images)
+      ? row.images
+      : typeof row.images === "string"
+      ? JSON.parse(row.images)
+      : [],
+    featuredImage: row.featured_image || (Array.isArray(row.images) && row.images[0]) || "",
+    contactPerson: row.contact_person || "HG Square Realtors",
+    contactPhone: row.contact_phone || "+91 98765 43210",
+    contactEmail: row.contact_email || "info@hgsquarerealtors.com",
+    isSampleDemo: Boolean(row.is_sample_demo),
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : String(row.created_at || new Date().toISOString()),
+    updatedAt:
+      row.updated_at instanceof Date
+        ? row.updated_at.toISOString()
+        : String(row.updated_at || new Date().toISOString()),
+  };
 }
 
-function saveDataFile(properties: Property[]): boolean {
+// Fallback JSON reader in case DB is unreachable
+function getJsonFallback(): Property[] {
   try {
-    const dir = path.dirname(DATA_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, "utf-8");
+      if (raw.trim()) {
+        return JSON.parse(raw);
+      }
     }
-    fs.writeFileSync(DATA_FILE, JSON.stringify(properties, null, 2), "utf-8");
-    return true;
-  } catch (error) {
-    console.error("Error saving property data store:", error);
-    return false;
+  } catch (err) {
+    console.error("JSON fallback read error:", err);
   }
+  return [];
 }
 
 export async function getAllProperties(options?: {
   onlyPublished?: boolean;
   filters?: PropertyFilters;
 }): Promise<Property[]> {
-  const properties = ensureDataFile();
-  let result = [...properties];
+  try {
+    const conditions: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-  if (options?.onlyPublished) {
-    result = result.filter((p) => p.isPublished);
+    if (options?.onlyPublished) {
+      conditions.push(`is_published = true`);
+    }
+
+    const { filters } = options || {};
+    if (filters) {
+      if (filters.location && filters.location.trim() !== "") {
+        const loc = `%${filters.location.trim().toLowerCase()}%`;
+        conditions.push(`(
+          LOWER(city) LIKE $${paramIndex} OR
+          LOWER(locality) LIKE $${paramIndex} OR
+          LOWER(full_address) LIKE $${paramIndex} OR
+          LOWER(title) LIKE $${paramIndex}
+        )`);
+        values.push(loc);
+        paramIndex++;
+      }
+
+      if (filters.city && filters.city !== "all" && filters.city !== "All Locations") {
+        conditions.push(`LOWER(city) = LOWER($${paramIndex})`);
+        values.push(filters.city);
+        paramIndex++;
+      }
+
+      if (filters.propertyType && filters.propertyType !== "all") {
+        conditions.push(`LOWER(property_type) LIKE LOWER($${paramIndex})`);
+        values.push(`%${filters.propertyType}%`);
+        paramIndex++;
+      }
+
+      if (filters.listingType && filters.listingType !== "all") {
+        conditions.push(`listing_type = $${paramIndex}`);
+        values.push(filters.listingType);
+        paramIndex++;
+      }
+
+      if (filters.status && filters.status !== "all") {
+        conditions.push(`property_status = $${paramIndex}`);
+        values.push(filters.status);
+        paramIndex++;
+      }
+
+      if (filters.bhk && filters.bhk !== "all") {
+        conditions.push(`LOWER(bedrooms) LIKE LOWER($${paramIndex})`);
+        values.push(`%${filters.bhk}%`);
+        paramIndex++;
+      }
+
+      if (filters.minPrice !== undefined) {
+        conditions.push(`price >= $${paramIndex}`);
+        values.push(filters.minPrice);
+        paramIndex++;
+      }
+
+      if (filters.maxPrice !== undefined) {
+        conditions.push(`price <= $${paramIndex}`);
+        values.push(filters.maxPrice);
+        paramIndex++;
+      }
+
+      if (filters.search) {
+        const s = `%${filters.search.toLowerCase()}%`;
+        conditions.push(`(
+          LOWER(title) LIKE $${paramIndex} OR
+          LOWER(locality) LIKE $${paramIndex} OR
+          LOWER(city) LIKE $${paramIndex} OR
+          LOWER(property_type) LIKE $${paramIndex} OR
+          LOWER(COALESCE(property_id, '')) LIKE $${paramIndex}
+        )`);
+        values.push(s);
+        paramIndex++;
+      }
+    }
+
+    let orderBy = "ORDER BY created_at DESC";
+    if (filters?.sortBy === "price-asc") {
+      orderBy = "ORDER BY price ASC";
+    } else if (filters?.sortBy === "price-desc") {
+      orderBy = "ORDER BY price DESC";
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const sql = `SELECT * FROM properties ${whereClause} ${orderBy};`;
+
+    const res = await query(sql, values);
+    return res.rows.map(mapRowToProperty);
+  } catch (error) {
+    console.error("PostgreSQL getAllProperties error, falling back to JSON:", error);
+    let result = getJsonFallback();
+    if (options?.onlyPublished) {
+      result = result.filter((p) => p.isPublished);
+    }
+    return result;
   }
-
-  const { filters } = options || {};
-  if (filters) {
-    if (filters.city && filters.city !== "all") {
-      result = result.filter(
-        (p) => p.city.toLowerCase() === filters.city!.toLowerCase()
-      );
-    }
-    if (filters.propertyType && filters.propertyType !== "all") {
-      result = result.filter((p) =>
-        p.propertyType.toLowerCase().includes(filters.propertyType!.toLowerCase())
-      );
-    }
-    if (filters.listingType && filters.listingType !== "all") {
-      result = result.filter((p) => p.listingType === filters.listingType);
-    }
-    if (filters.status && filters.status !== "all") {
-      result = result.filter((p) => p.propertyStatus === filters.status);
-    }
-    if (filters.minPrice !== undefined) {
-      result = result.filter((p) => p.price >= filters.minPrice!);
-    }
-    if (filters.maxPrice !== undefined) {
-      result = result.filter((p) => p.price <= filters.maxPrice!);
-    }
-    if (filters.search) {
-      const s = filters.search.toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.title.toLowerCase().includes(s) ||
-          p.locality.toLowerCase().includes(s) ||
-          p.city.toLowerCase().includes(s) ||
-          p.propertyType.toLowerCase().includes(s)
-      );
-    }
-
-    if (filters.sortBy === "price-asc") {
-      result.sort((a, b) => a.price - b.price);
-    } else if (filters.sortBy === "price-desc") {
-      result.sort((a, b) => b.price - a.price);
-    } else {
-      // Default: latest
-      result.sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    }
-  } else {
-    result.sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-  }
-
-  return result;
 }
 
 export async function getPropertyById(id: string): Promise<Property | null> {
-  const properties = ensureDataFile();
-  const property = properties.find((p) => p.id === id);
-  return property || null;
+  try {
+    const res = await query(
+      "SELECT * FROM properties WHERE id = $1 OR property_id = $1 OR slug = $1 LIMIT 1;",
+      [id]
+    );
+    if (res.rows.length > 0) {
+      return mapRowToProperty(res.rows[0]);
+    }
+    return null;
+  } catch (error) {
+    console.error("PostgreSQL getPropertyById error:", error);
+    const fallback = getJsonFallback();
+    return fallback.find((p) => p.id === id || p.propertyId === id || p.slug === id) || null;
+  }
 }
 
 export async function createProperty(
-  data: Omit<Property, "id" | "createdAt" | "updatedAt">
+  data: Omit<Property, "id" | "createdAt" | "updatedAt"> & { id?: string }
 ): Promise<Property> {
-  const properties = ensureDataFile();
-  const newProperty: Property = {
-    ...data,
-    id: `prop-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
+  const cityCode = data.city ? data.city.slice(0, 3).toUpperCase() : "PRP";
+  const randomSuffix = Math.floor(100 + Math.random() * 900);
+  const autoId = data.id || `prop-${data.city.toLowerCase()}-${Date.now().toString().slice(-4)}`;
+  const autoPropertyId = data.propertyId || `HG-${cityCode}-${randomSuffix}`;
+  const now = new Date().toISOString();
 
-  properties.unshift(newProperty);
-  saveDataFile(properties);
-  return newProperty;
+  try {
+    const sql = `
+      INSERT INTO properties (
+        id, property_id, slug, title, description, property_type, listing_type,
+        property_status, is_published, is_featured, city, locality, full_address,
+        state, pin_code, map_url, price, is_negotiable, maintenance_charges,
+        booking_amount, bedrooms, bathrooms, balconies, built_up_area, carpet_area,
+        plot_area, property_age, floor_number, total_floors, furnishing, parking,
+        facing, possession, ownership_type, amenities, images, featured_image,
+        contact_person, contact_phone, contact_email, is_sample_demo, created_at, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, $12, $13,
+        $14, $15, $16, $17, $18, $19,
+        $20, $21, $22, $23, $24, $25,
+        $26, $27, $28, $29, $30, $31,
+        $32, $33, $34, $35, $36, $37,
+        $38, $39, $40, $41, $42, $43
+      ) RETURNING *;
+    `;
+
+    const values = [
+      autoId,
+      autoPropertyId,
+      data.slug || null,
+      data.title,
+      data.description || "",
+      data.propertyType,
+      data.listingType,
+      data.propertyStatus || "Available",
+      data.isPublished ?? true,
+      data.isFeatured ?? false,
+      data.city,
+      data.locality,
+      data.fullAddress,
+      data.state || "Uttar Pradesh",
+      data.pinCode || "201301",
+      data.mapUrl || null,
+      data.price,
+      data.isNegotiable ?? true,
+      data.maintenanceCharges || null,
+      data.bookingAmount || null,
+      data.bedrooms || "",
+      data.bathrooms || 1,
+      data.balconies || 0,
+      data.builtUpArea,
+      data.carpetArea || null,
+      data.plotArea || "N/A",
+      data.propertyAge || "New",
+      data.floorNumber || "Ground Floor",
+      data.totalFloors || "1 Floor",
+      data.furnishing || "Unfurnished",
+      data.parking || "Available",
+      data.facing || "North",
+      data.possession || "Ready to Move",
+      data.ownershipType || "Freehold",
+      JSON.stringify(data.amenities || []),
+      JSON.stringify(data.images || []),
+      data.featuredImage || data.images?.[0] || "",
+      data.contactPerson || "HG Square Realtors",
+      data.contactPhone || "+91 98765 43210",
+      data.contactEmail || "info@hgsquarerealtors.com",
+      data.isSampleDemo ?? false,
+      now,
+      now,
+    ];
+
+    const res = await query(sql, values);
+    const created = mapRowToProperty(res.rows[0]);
+
+    // Keep JSON fallback updated
+    try {
+      const existing = getJsonFallback();
+      existing.unshift(created);
+      fs.writeFileSync(DATA_FILE, JSON.stringify(existing, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Sync to JSON fallback error:", e);
+    }
+
+    return created;
+  } catch (error) {
+    console.error("PostgreSQL createProperty error:", error);
+    throw error;
+  }
 }
 
 export async function updateProperty(
   id: string,
   data: Partial<Property>
 ): Promise<Property | null> {
-  const properties = ensureDataFile();
-  const index = properties.findIndex((p) => p.id === id);
-  if (index === -1) return null;
+  try {
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-  const updatedProperty: Property = {
-    ...properties[index],
-    ...data,
-    id, // protect id
-    updatedAt: new Date().toISOString(),
-  };
+    const columnMapping: Record<keyof Property, string> = {
+      id: "id",
+      propertyId: "property_id",
+      slug: "slug",
+      isFeatured: "is_featured",
+      title: "title",
+      description: "description",
+      propertyType: "property_type",
+      listingType: "listing_type",
+      propertyStatus: "property_status",
+      isPublished: "is_published",
+      city: "city",
+      locality: "locality",
+      fullAddress: "full_address",
+      state: "state",
+      pinCode: "pin_code",
+      mapUrl: "map_url",
+      price: "price",
+      isNegotiable: "is_negotiable",
+      maintenanceCharges: "maintenance_charges",
+      bookingAmount: "booking_amount",
+      bedrooms: "bedrooms",
+      bathrooms: "bathrooms",
+      balconies: "balconies",
+      builtUpArea: "built_up_area",
+      carpetArea: "carpet_area",
+      plotArea: "plot_area",
+      propertyAge: "property_age",
+      floorNumber: "floor_number",
+      totalFloors: "total_floors",
+      furnishing: "furnishing",
+      parking: "parking",
+      facing: "facing",
+      possession: "possession",
+      ownershipType: "ownership_type",
+      amenities: "amenities",
+      images: "images",
+      featuredImage: "featured_image",
+      contactPerson: "contact_person",
+      contactPhone: "contact_phone",
+      contactEmail: "contact_email",
+      isSampleDemo: "is_sample_demo",
+      createdAt: "created_at",
+      updatedAt: "updated_at",
+    };
 
-  properties[index] = updatedProperty;
-  saveDataFile(properties);
-  return updatedProperty;
+    for (const [key, val] of Object.entries(data)) {
+      if (key === "id" || key === "createdAt") continue;
+      const col = columnMapping[key as keyof Property];
+      if (col && val !== undefined) {
+        if (key === "amenities" || key === "images") {
+          fields.push(`${col} = $${paramIndex}::jsonb`);
+          values.push(JSON.stringify(val));
+        } else {
+          fields.push(`${col} = $${paramIndex}`);
+          values.push(val);
+        }
+        paramIndex++;
+      }
+    }
+
+    fields.push(`updated_at = NOW()`);
+    values.push(id);
+
+    const sql = `
+      UPDATE properties
+      SET ${fields.join(", ")}
+      WHERE id = $${paramIndex} OR property_id = $${paramIndex}
+      RETURNING *;
+    `;
+
+    const res = await query(sql, values);
+    if (res.rows.length === 0) return null;
+
+    const updated = mapRowToProperty(res.rows[0]);
+
+    // Keep JSON fallback in sync
+    try {
+      const existing = getJsonFallback();
+      const idx = existing.findIndex((p) => p.id === id || p.propertyId === id);
+      if (idx !== -1) {
+        existing[idx] = updated;
+        fs.writeFileSync(DATA_FILE, JSON.stringify(existing, null, 2), "utf-8");
+      }
+    } catch (e) {
+      console.error("Sync to JSON fallback error on update:", e);
+    }
+
+    return updated;
+  } catch (error) {
+    console.error("PostgreSQL updateProperty error:", error);
+    throw error;
+  }
 }
 
 export async function deleteProperty(id: string): Promise<boolean> {
-  const properties = ensureDataFile();
-  const initialLength = properties.length;
-  const filtered = properties.filter((p) => p.id !== id);
-  if (filtered.length === initialLength) return false;
+  try {
+    const res = await query(
+      "DELETE FROM properties WHERE id = $1 OR property_id = $1 RETURNING id;",
+      [id]
+    );
 
-  saveDataFile(filtered);
-  return true;
+    const deleted = res.rows.length > 0;
+
+    // Keep JSON fallback in sync
+    try {
+      const existing = getJsonFallback();
+      const filtered = existing.filter((p) => p.id !== id && p.propertyId !== id);
+      if (filtered.length !== existing.length) {
+        fs.writeFileSync(DATA_FILE, JSON.stringify(filtered, null, 2), "utf-8");
+      }
+    } catch (e) {
+      console.error("Sync to JSON fallback error on delete:", e);
+    }
+
+    return deleted;
+  } catch (error) {
+    console.error("PostgreSQL deleteProperty error:", error);
+    throw error;
+  }
 }
 
 export async function getAdminStats(): Promise<AdminStats> {
-  const properties = ensureDataFile();
-  return {
-    total: properties.length,
-    published: properties.filter((p) => p.isPublished).length,
-    draft: properties.filter((p) => !p.isPublished).length,
-    sold: properties.filter((p) => p.propertyStatus === "Sold").length,
-    rented: properties.filter((p) => p.propertyStatus === "Rented").length,
-  };
-}
+  try {
+    const res = await query<{
+      total: string;
+      published: string;
+      draft: string;
+      sold: string;
+      rented: string;
+    }>(`
+      SELECT
+        COUNT(*)::text AS total,
+        COUNT(*) FILTER (WHERE is_published = true)::text AS published,
+        COUNT(*) FILTER (WHERE is_published = false)::text AS draft,
+        COUNT(*) FILTER (WHERE property_status = 'Sold')::text AS sold,
+        COUNT(*) FILTER (WHERE property_status = 'Rented')::text AS rented
+      FROM properties;
+    `);
 
-export { formatPriceINR } from "./format";
+    const row = res.rows[0];
+    return {
+      total: parseInt(row?.total || "0", 10),
+      published: parseInt(row?.published || "0", 10),
+      draft: parseInt(row?.draft || "0", 10),
+      sold: parseInt(row?.sold || "0", 10),
+      rented: parseInt(row?.rented || "0", 10),
+    };
+  } catch (error) {
+    console.error("PostgreSQL getAdminStats error:", error);
+    const properties = getJsonFallback();
+    return {
+      total: properties.length,
+      published: properties.filter((p) => p.isPublished).length,
+      draft: properties.filter((p) => !p.isPublished).length,
+      sold: properties.filter((p) => p.propertyStatus === "Sold").length,
+      rented: properties.filter((p) => p.propertyStatus === "Rented").length,
+    };
+  }
+}

@@ -9,9 +9,11 @@ export async function GET(req: NextRequest) {
 
   const filters: PropertyFilters = {
     city: searchParams.get("city") || undefined,
+    location: searchParams.get("location") || undefined,
     propertyType: searchParams.get("propertyType") || undefined,
     listingType: searchParams.get("listingType") || undefined,
     status: searchParams.get("status") || undefined,
+    bhk: searchParams.get("bhk") || undefined,
     search: searchParams.get("search") || undefined,
     sortBy: (searchParams.get("sortBy") as PropertyFilters["sortBy"]) || undefined,
     minPrice: searchParams.get("minPrice")
@@ -47,6 +49,8 @@ export async function POST(req: NextRequest) {
     }
 
     const newProperty = await createProperty({
+      propertyId: body.propertyId || undefined,
+      isFeatured: Boolean(body.isFeatured),
       title: body.title,
       description: body.description || "",
       propertyType: body.propertyType,

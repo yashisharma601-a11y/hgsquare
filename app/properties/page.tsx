@@ -5,9 +5,9 @@ import { getAllProperties } from "@/lib/properties";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Explore Luxury Properties in Meerut | HG Square Realtors",
+  title: "Discover Properties That Match Your Lifestyle | HG Square Realtors",
   description:
-    "Browse verified residential and commercial properties for sale and rent in Meerut, Uttar Pradesh with HG Square Realtors.",
+    "Explore carefully selected residential and commercial property opportunities across prime locations with HG Square Realtors.",
 };
 
 export default async function PropertiesListPage() {

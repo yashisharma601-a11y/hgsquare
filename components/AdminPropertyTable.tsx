@@ -66,7 +66,9 @@ export default function AdminPropertyTable({
         return (
           prop.title.toLowerCase().includes(q) ||
           prop.locality.toLowerCase().includes(q) ||
-          prop.city.toLowerCase().includes(q)
+          prop.city.toLowerCase().includes(q) ||
+          (prop.propertyId && prop.propertyId.toLowerCase().includes(q)) ||
+          prop.id.toLowerCase().includes(q)
         );
       }
       return true;
@@ -197,9 +199,13 @@ export default function AdminPropertyTable({
               className="w-full bg-[#141414] border border-gray-800 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#D9A928]"
             >
               <option value="all">All Cities</option>
-              <option value="Meerut">Meerut</option>
+              <option value="Moradabad">Moradabad</option>
               <option value="Noida">Noida</option>
-              <option value="Delhi">Delhi NCR</option>
+              <option value="Hapur">Hapur</option>
+              <option value="Rampur">Rampur</option>
+              <option value="Delhi">Delhi</option>
+              <option value="Ghaziabad">Ghaziabad</option>
+              <option value="Meerut">Meerut</option>
             </select>
           </div>
 
@@ -211,11 +217,11 @@ export default function AdminPropertyTable({
               className="w-full bg-[#141414] border border-gray-800 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#D9A928]"
             >
               <option value="all">All Types</option>
-              <option value="Residential">Residential</option>
-              <option value="Villa">Villa</option>
+              <option value="Independent House">Independent House</option>
               <option value="Apartment">Apartment</option>
-              <option value="Commercial">Commercial</option>
-              <option value="Plots">Plots & Land</option>
+              <option value="Residential Plot">Residential Plot</option>
+              <option value="Commercial Office">Commercial Office</option>
+              <option value="Villa">Villa</option>
             </select>
           </div>
 
@@ -230,6 +236,8 @@ export default function AdminPropertyTable({
               <option value="Available">Available</option>
               <option value="Sold">Sold</option>
               <option value="Rented">Rented</option>
+              <option value="Under Construction">Under Construction</option>
+              <option value="Unavailable">Unavailable</option>
               <option value="Under Negotiation">Under Negotiation</option>
             </select>
           </div>
@@ -310,10 +318,17 @@ export default function AdminPropertyTable({
                           />
                         </div>
                         <div className="max-w-xs">
-                          <span className="font-semibold text-white block group-hover:text-[#F5C85B] transition-colors truncate">
-                            {prop.title}
-                          </span>
-                          <span className="text-[11px] text-gray-400 flex items-center gap-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-white block group-hover:text-[#F5C85B] transition-colors truncate">
+                              {prop.title}
+                            </span>
+                            {prop.propertyId && (
+                              <span className="text-[10px] font-mono font-bold text-[#F5C85B] bg-[#141414] px-1.5 py-0.5 rounded border border-[#D9A928]/30">
+                                {prop.propertyId}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">
                             <span>{prop.bedrooms}</span>
                             <span>•</span>
                             <span>{prop.builtUpArea} Sq. Ft.</span>
@@ -369,15 +384,21 @@ export default function AdminPropertyTable({
                         }
                         className={`text-[11px] font-semibold rounded-lg px-2 py-1 bg-[#141414] border focus:outline-none cursor-pointer ${
                           prop.propertyStatus === "Available"
-                            ? "border-emerald-500/40 text-emerald-400"
+                            ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                            : prop.propertyStatus === "Under Construction"
+                            ? "border-amber-500/40 text-amber-400 bg-amber-500/10"
                             : prop.propertyStatus === "Sold"
-                            ? "border-red-500/40 text-red-400"
-                            : "border-purple-500/40 text-purple-400"
+                            ? "border-red-500/40 text-red-400 bg-red-500/10"
+                            : prop.propertyStatus === "Rented"
+                            ? "border-purple-500/40 text-purple-400 bg-purple-500/10"
+                            : "border-gray-700 text-gray-400"
                         }`}
                       >
                         <option value="Available">Available</option>
                         <option value="Sold">Sold</option>
                         <option value="Rented">Rented</option>
+                        <option value="Under Construction">Under Construction</option>
+                        <option value="Unavailable">Unavailable</option>
                         <option value="Under Negotiation">Under Negotiation</option>
                       </select>
                     </td>

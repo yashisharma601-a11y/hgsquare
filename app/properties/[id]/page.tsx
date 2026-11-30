@@ -5,13 +5,6 @@ import Footer from "@/components/Footer";
 import PropertyDetails from "@/components/PropertyDetails";
 import type { Metadata } from "next";
 
-export const instant = false;
-
-export async function generateStaticParams() {
-  const properties = await getAllProperties();
-  return properties.map((p) => ({ id: p.id }));
-}
-
 export async function generateMetadata({
   params,
 }: {

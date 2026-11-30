@@ -1,5 +1,6 @@
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
+import AboutSection from "@/components/AboutSection";
 import PropertyGrid from "@/components/PropertyGrid";
 import Footer from "@/components/Footer";
 import { getAllProperties } from "@/lib/properties";
@@ -16,6 +17,9 @@ export default async function Home() {
       <main className="flex-1">
         {/* Hero Section with Search Bar */}
         <Hero />
+
+        {/* About HG Square Realtors Section */}
+        <AboutSection />
 
         {/* Explore Properties in Meerut Section */}
         <PropertyGrid initialProperties={publishedProperties} />

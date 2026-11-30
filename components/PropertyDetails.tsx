@@ -120,7 +120,7 @@ export default function PropertyDetails({
             className="inline-flex items-center gap-2 text-sm text-[#F5C85B] hover:text-white transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Meerut Properties</span>
+            <span>Back to All Properties</span>
           </Link>
         </div>
       )}
@@ -130,7 +130,7 @@ export default function PropertyDetails({
         <div className="mb-6 p-4 rounded-xl bg-amber-500/10 border border-[#D9A928]/40 flex items-start gap-3">
           <ShieldAlert className="w-5 h-5 text-[#F5C85B] shrink-0 mt-0.5" />
           <div className="text-xs sm:text-sm text-gray-300">
-            <strong className="text-[#F5C85B]">Demonstration Listing:</strong> This is a sample property listing provided for illustrative and presentation purposes in Meerut. Admin can update, replace, or publish live verified listings from the Admin Panel.
+            <strong className="text-[#F5C85B]">Demonstration Listing:</strong> This is a sample property listing provided for illustrative and presentation purposes in {property.city}. Admin can update, replace, or publish live verified inventory from the Admin Panel.
           </div>
         </div>
       )}
@@ -139,6 +139,11 @@ export default function PropertyDetails({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#D9A928]/20">
         <div>
           <div className="flex items-center gap-2 mb-2 flex-wrap">
+            {property.propertyId && (
+              <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#141414] text-[#F5C85B] border border-[#D9A928]/40">
+                {property.propertyId}
+              </span>
+            )}
             <span
               className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                 property.listingType === "For Sale"
@@ -155,6 +160,8 @@ export default function PropertyDetails({
               className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
                 property.propertyStatus === "Available"
                   ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : property.propertyStatus === "Under Construction"
+                  ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
                   : "bg-red-500/20 text-red-400 border border-red-500/30"
               }`}
             >

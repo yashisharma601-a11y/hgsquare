@@ -2,13 +2,6 @@ import { notFound } from "next/navigation";
 import AdminPropertyForm from "@/components/AdminPropertyForm";
 import { getPropertyById, getAllProperties } from "@/lib/properties";
 
-export const instant = false;
-
-export async function generateStaticParams() {
-  const properties = await getAllProperties();
-  return properties.map((p) => ({ id: p.id }));
-}
-
 export const metadata = {
   title: "Edit Property Listing | HG Square Admin",
 };

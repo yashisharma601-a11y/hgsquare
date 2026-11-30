@@ -65,14 +65,15 @@ export default function AdminPropertyForm({
 
   // Form State
   const [formData, setFormData] = useState({
+    propertyId: initialData?.propertyId || "",
     title: initialData?.title || "",
     description: initialData?.description || "",
-    propertyType: initialData?.propertyType || "Residential House",
+    propertyType: initialData?.propertyType || "Independent House",
     listingType: (initialData?.listingType || "For Sale") as ListingType,
     propertyStatus: (initialData?.propertyStatus || "Available") as PropertyStatus,
     isPublished: initialData?.isPublished !== undefined ? initialData.isPublished : true,
 
-    city: initialData?.city || "Meerut",
+    city: initialData?.city || "Moradabad",
     locality: initialData?.locality || "Shastri Nagar",
     fullAddress: initialData?.fullAddress || "",
     state: initialData?.state || "Uttar Pradesh",
@@ -296,6 +297,19 @@ export default function AdminPropertyForm({
 
           <div>
             <label className="text-xs font-semibold text-gray-300 uppercase tracking-wider block mb-1">
+              Property ID / Reference (Auto-generated if empty)
+            </label>
+            <input
+              type="text"
+              value={formData.propertyId}
+              onChange={(e) => setFormData({ ...formData, propertyId: e.target.value })}
+              placeholder="e.g. HG-MBD-001 (or leave blank to auto-generate)"
+              className="w-full bg-[#141414] border border-gray-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#D9A928]"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-gray-300 uppercase tracking-wider block mb-1">
               Property Type *
             </label>
             <select
@@ -303,12 +317,12 @@ export default function AdminPropertyForm({
               onChange={(e) => setFormData({ ...formData, propertyType: e.target.value })}
               className="w-full bg-[#141414] border border-gray-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#D9A928]"
             >
-              <option value="Residential House">Residential House</option>
+              <option value="Independent House">Independent House</option>
+              <option value="Apartment">Apartment</option>
+              <option value="Residential Plot">Residential Plot</option>
+              <option value="Commercial Office">Commercial Office</option>
               <option value="Luxury Villa">Luxury Villa</option>
-              <option value="Apartment">Apartment & Flat</option>
               <option value="Penthouse">Penthouse</option>
-              <option value="Commercial Space">Commercial Space</option>
-              <option value="Plots & Land">Plots & Land</option>
             </select>
           </div>
 
@@ -342,6 +356,8 @@ export default function AdminPropertyForm({
               <option value="Available">Available</option>
               <option value="Sold">Sold</option>
               <option value="Rented">Rented</option>
+              <option value="Under Construction">Under Construction</option>
+              <option value="Unavailable">Unavailable</option>
               <option value="Under Negotiation">Under Negotiation</option>
             </select>
           </div>
@@ -368,7 +384,7 @@ export default function AdminPropertyForm({
       <div className="bg-[#0B0B0B] border border-[#D9A928]/30 rounded-2xl p-6 shadow-xl space-y-4">
         <h2 className="text-base font-bold text-white flex items-center gap-2 border-b border-[#D9A928]/20 pb-3">
           <MapPin className="w-4 h-4 text-[#D9A928]" />
-          <span>2. Location Information (Focus on Meerut, UP)</span>
+          <span>2. Location Information (Prime Locations)</span>
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -379,11 +395,21 @@ export default function AdminPropertyForm({
             <input
               type="text"
               required
+              list="prime-cities"
               value={formData.city}
               onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-              placeholder="Meerut"
+              placeholder="e.g. Moradabad, Noida, Hapur, Rampur..."
               className="w-full bg-[#141414] border border-gray-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#D9A928]"
             />
+            <datalist id="prime-cities">
+              <option value="Moradabad" />
+              <option value="Noida" />
+              <option value="Hapur" />
+              <option value="Rampur" />
+              <option value="Delhi" />
+              <option value="Ghaziabad" />
+              <option value="Meerut" />
+            </datalist>
           </div>
 
           <div>

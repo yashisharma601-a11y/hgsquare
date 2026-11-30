@@ -1,244 +1,372 @@
+import { query } from "./db";
+import { PropertyEnquiry, EnquiryStats, EnquiryFilters } from "./types";
 import fs from "fs";
 import path from "path";
-import { PropertyEnquiry, EnquiryStats, EnquiryFilters } from "./types";
 
 const DATA_FILE = path.join(process.cwd(), "data", "enquiries.json");
 
-const sampleInitialEnquiries: PropertyEnquiry[] = [
-  {
-    id: "enq-sample-001",
-    fullName: "Vikramaditya Sharma",
-    mobile: "+91 98765 43210",
-    email: "vikram.sharma@example.com",
-    city: "Meerut",
-    contactMethod: "Phone Call",
-    enquiryType: "Buying a Property",
-    propertyType: "Independent House",
-    preferredLocation: "Shastri Nagar",
-    budget: "₹80 Lakhs–1 Crore",
-    propertySize: "1,800 - 2,200 Sq. Ft.",
-    message:
-      "Looking for an east-facing duplex luxury house with parking for 2 cars in Shastri Nagar, Meerut. Ready to finalize within 15 days.",
-    consent: true,
-    status: "New",
-    notes: "High intent client. Prefers evening call after 6 PM.",
-    createdAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-  },
-  {
-    id: "enq-sample-002",
-    fullName: "Ananya Singhal",
-    mobile: "+91 91234 56789",
-    email: "ananya.singhal@example.com",
-    city: "Meerut",
-    contactMethod: "WhatsApp",
-    enquiryType: "Selling a Property",
-    propertyType: "Apartment / Flat",
-    preferredLocation: "Modipuram",
-    expectedSellingPrice: "₹65 Lakhs",
-    propertyArea: "1,450 Sq. Ft. (3 BHK)",
-    additionalDescription: "Semi-furnished 3 BHK flat on 4th floor with reserved covered parking and club membership.",
-    message:
-      "I want to list my 3 BHK apartment in Modipuram for sale through HG Square Realtors. Please schedule a property valuation.",
-    consent: true,
-    status: "Contacted",
-    notes: "Spoke on WhatsApp. Scheduled inspection visit for Saturday.",
-    createdAt: new Date(Date.now() - 3600000 * 28).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 20).toISOString(),
-  },
-  {
-    id: "enq-sample-003",
-    fullName: "Rajesh Kumar Aggarwal",
-    mobile: "+91 99887 76655",
-    email: "rajesh.aggarwal@example.com",
-    city: "Delhi NCR",
-    contactMethod: "Phone Call",
-    enquiryType: "Property Investment",
-    propertyType: "Commercial Shop",
-    preferredLocation: "Ganga Nagar",
-    budget: "₹1–2 Crore",
-    propertySize: "500 - 1000 Sq. Ft.",
-    message: "Interested in high-yield commercial retail properties with strong rental yields in prime Meerut growth corridors.",
-    consent: true,
-    status: "Converted",
-    notes: "Site visit completed. Advanced token processing for commercial retail outlet.",
-    createdAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-  },
-];
-
-function ensureDataFile(): PropertyEnquiry[] {
-  try {
-    const dir = path.dirname(DATA_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-
-    if (!fs.existsSync(DATA_FILE)) {
-      fs.writeFileSync(
-        DATA_FILE,
-        JSON.stringify(sampleInitialEnquiries, null, 2),
-        "utf-8"
-      );
-      return sampleInitialEnquiries;
-    }
-
-    const content = fs.readFileSync(DATA_FILE, "utf-8");
-    if (!content.trim()) {
-      fs.writeFileSync(
-        DATA_FILE,
-        JSON.stringify(sampleInitialEnquiries, null, 2),
-        "utf-8"
-      );
-      return sampleInitialEnquiries;
-    }
-
-    return JSON.parse(content) as PropertyEnquiry[];
-  } catch (error) {
-    console.error("Error reading enquiries data file:", error);
-    return sampleInitialEnquiries;
-  }
+// Helper to map snake_case SQL row to PropertyEnquiry
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapRowToEnquiry(row: any): PropertyEnquiry {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    mobile: row.mobile,
+    email: row.email || "",
+    whatsappNumber: row.whatsapp_number || undefined,
+    city: row.city || "Meerut",
+    contactMethod: row.contact_method || "Phone Call",
+    enquiryType: row.enquiry_type,
+    propertyId: row.property_id || undefined,
+    propertyTitle: row.property_title || undefined,
+    propertyType: row.property_type || undefined,
+    preferredLocation: row.preferred_location || undefined,
+    customLocation: row.custom_location || undefined,
+    budget: row.budget || undefined,
+    propertySize: row.property_size || undefined,
+    bhk: row.bhk || undefined,
+    expectedSellingPrice: row.expected_selling_price || undefined,
+    propertyArea: row.property_area || undefined,
+    additionalDescription: row.additional_description || undefined,
+    monthlyRentalBudget: row.monthly_rental_budget || undefined,
+    subject: row.subject || undefined,
+    message: row.message || "",
+    siteVisitDate: row.site_visit_date || undefined,
+    preferredContactTime: row.preferred_contact_time || "Anytime",
+    consent: Boolean(row.consent ?? true),
+    status: row.status || "New",
+    notes: row.notes || undefined,
+    source: row.source || "website",
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : String(row.created_at || new Date().toISOString()),
+    updatedAt:
+      row.updated_at instanceof Date
+        ? row.updated_at.toISOString()
+        : String(row.updated_at || new Date().toISOString()),
+  };
 }
 
-function saveDataFile(enquiries: PropertyEnquiry[]): boolean {
+function getJsonFallback(): PropertyEnquiry[] {
   try {
-    const dir = path.dirname(DATA_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, "utf-8");
+      if (raw.trim()) {
+        return JSON.parse(raw);
+      }
     }
-    fs.writeFileSync(DATA_FILE, JSON.stringify(enquiries, null, 2), "utf-8");
-    return true;
-  } catch (error) {
-    console.error("Error saving enquiries data file:", error);
-    return false;
+  } catch (err) {
+    console.error("JSON fallback error:", err);
   }
+  return [];
 }
 
 export async function getAllEnquiries(
   filters?: EnquiryFilters
 ): Promise<PropertyEnquiry[]> {
-  const enquiries = ensureDataFile();
-  let result = [...enquiries];
+  try {
+    const conditions: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-  if (filters) {
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      result = result.filter(
-        (e) =>
-          e.fullName.toLowerCase().includes(q) ||
-          e.mobile.toLowerCase().includes(q) ||
-          e.email.toLowerCase().includes(q) ||
-          (e.preferredLocation && e.preferredLocation.toLowerCase().includes(q)) ||
-          (e.propertyType && e.propertyType.toLowerCase().includes(q))
-      );
+    if (filters) {
+      if (filters.search) {
+        const q = `%${filters.search.toLowerCase()}%`;
+        conditions.push(`(
+          LOWER(full_name) LIKE $${paramIndex} OR
+          LOWER(mobile) LIKE $${paramIndex} OR
+          LOWER(COALESCE(email, '')) LIKE $${paramIndex} OR
+          LOWER(COALESCE(preferred_location, '')) LIKE $${paramIndex} OR
+          LOWER(COALESCE(property_type, '')) LIKE $${paramIndex}
+        )`);
+        values.push(q);
+        paramIndex++;
+      }
+
+      if (filters.enquiryType && filters.enquiryType !== "all") {
+        conditions.push(`enquiry_type = $${paramIndex}`);
+        values.push(filters.enquiryType);
+        paramIndex++;
+      }
+
+      if (filters.status && filters.status !== "all") {
+        conditions.push(`status = $${paramIndex}`);
+        values.push(filters.status);
+        paramIndex++;
+      }
+
+      if (filters.dateFrom) {
+        conditions.push(`created_at >= $${paramIndex}`);
+        values.push(new Date(filters.dateFrom));
+        paramIndex++;
+      }
+
+      if (filters.dateTo) {
+        const toDate = new Date(filters.dateTo);
+        toDate.setDate(toDate.getDate() + 1);
+        conditions.push(`created_at <= $${paramIndex}`);
+        values.push(toDate);
+        paramIndex++;
+      }
     }
 
-    if (filters.enquiryType && filters.enquiryType !== "all") {
-      result = result.filter((e) => e.enquiryType === filters.enquiryType);
-    }
+    const orderBy =
+      filters?.sortBy === "oldest" ? "ORDER BY created_at ASC" : "ORDER BY created_at DESC";
 
-    if (filters.status && filters.status !== "all") {
-      result = result.filter((e) => e.status === filters.status);
-    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const sql = `SELECT * FROM enquiries ${whereClause} ${orderBy};`;
 
-    if (filters.dateFrom) {
-      const fromTime = new Date(filters.dateFrom).getTime();
-      result = result.filter((e) => new Date(e.createdAt).getTime() >= fromTime);
+    const res = await query(sql, values);
+    return res.rows.map(mapRowToEnquiry);
+  } catch (error) {
+    console.error("PostgreSQL getAllEnquiries error, falling back to JSON:", error);
+    let result = getJsonFallback();
+    if (filters) {
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        result = result.filter(
+          (e) =>
+            e.fullName.toLowerCase().includes(q) ||
+            e.mobile.toLowerCase().includes(q) ||
+            e.email.toLowerCase().includes(q)
+        );
+      }
+      if (filters.enquiryType && filters.enquiryType !== "all") {
+        result = result.filter((e) => e.enquiryType === filters.enquiryType);
+      }
+      if (filters.status && filters.status !== "all") {
+        result = result.filter((e) => e.status === filters.status);
+      }
     }
-
-    if (filters.dateTo) {
-      const toTime = new Date(filters.dateTo).getTime() + 86400000;
-      result = result.filter((e) => new Date(e.createdAt).getTime() <= toTime);
-    }
-
-    if (filters.sortBy === "oldest") {
-      result.sort(
-        (a, b) =>
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      );
-    } else {
-      // default: latest first
-      result.sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    }
-  } else {
-    result.sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    return result;
   }
-
-  return result;
 }
 
 export async function getEnquiryById(
   id: string
 ): Promise<PropertyEnquiry | null> {
-  const enquiries = ensureDataFile();
-  const enquiry = enquiries.find((e) => e.id === id);
-  return enquiry || null;
+  try {
+    const res = await query("SELECT * FROM enquiries WHERE id = $1 LIMIT 1;", [id]);
+    if (res.rows.length > 0) {
+      return mapRowToEnquiry(res.rows[0]);
+    }
+    return null;
+  } catch (error) {
+    console.error("PostgreSQL getEnquiryById error:", error);
+    const list = getJsonFallback();
+    return list.find((e) => e.id === id) || null;
+  }
 }
 
 export async function createEnquiry(
   data: Omit<PropertyEnquiry, "id" | "createdAt" | "updatedAt" | "status">
 ): Promise<PropertyEnquiry> {
-  const enquiries = ensureDataFile();
-  const newEnquiry: PropertyEnquiry = {
-    ...data,
-    id: `enq-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`,
-    status: "New",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
+  const autoId = `enq-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
+  const now = new Date().toISOString();
 
-  enquiries.unshift(newEnquiry);
-  saveDataFile(enquiries);
-  return newEnquiry;
+  try {
+    const sql = `
+      INSERT INTO enquiries (
+        id, full_name, mobile, email, whatsapp_number, city, contact_method,
+        enquiry_type, property_id, property_title, property_type, preferred_location,
+        custom_location, budget, property_size, bhk, expected_selling_price, property_area,
+        additional_description, monthly_rental_budget, subject, message, site_visit_date,
+        preferred_contact_time, consent, status, notes, source, created_at, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, $12, $13,
+        $14, $15, $16, $17, $18, $19,
+        $20, $21, $22, $23, $24, $25,
+        $26, $27, $28, $29, $30
+      ) RETURNING *;
+    `;
+
+    const values = [
+      autoId,
+      data.fullName,
+      data.mobile,
+      data.email || null,
+      data.whatsappNumber || null,
+      data.city || "Meerut",
+      data.contactMethod || "Phone Call",
+      data.enquiryType,
+      data.propertyId || null,
+      data.propertyTitle || null,
+      data.propertyType || null,
+      data.preferredLocation || null,
+      data.customLocation || null,
+      data.budget || null,
+      data.propertySize || null,
+      data.bhk || null,
+      data.expectedSellingPrice || null,
+      data.propertyArea || null,
+      data.additionalDescription || null,
+      data.monthlyRentalBudget || null,
+      data.subject || null,
+      data.message || "",
+      data.siteVisitDate || null,
+      data.preferredContactTime || "Anytime",
+      data.consent ?? true,
+      "New",
+      data.notes || null,
+      data.source || "website",
+      now,
+      now,
+    ];
+
+    const res = await query(sql, values);
+    const created = mapRowToEnquiry(res.rows[0]);
+
+    // Keep JSON fallback updated
+    try {
+      const list = getJsonFallback();
+      list.unshift(created);
+      fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Sync to JSON fallback error:", e);
+    }
+
+    return created;
+  } catch (error) {
+    console.error("PostgreSQL createEnquiry error:", error);
+    throw error;
+  }
 }
 
 export async function updateEnquiry(
   id: string,
   data: Partial<PropertyEnquiry>
 ): Promise<PropertyEnquiry | null> {
-  const enquiries = ensureDataFile();
-  const index = enquiries.findIndex((e) => e.id === id);
-  if (index === -1) return null;
+  try {
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-  const updated: PropertyEnquiry = {
-    ...enquiries[index],
-    ...data,
-    id, // protect id
-    updatedAt: new Date().toISOString(),
-  };
+    const columnMapping: Record<string, string> = {
+      fullName: "full_name",
+      mobile: "mobile",
+      email: "email",
+      whatsappNumber: "whatsapp_number",
+      city: "city",
+      contactMethod: "contact_method",
+      enquiryType: "enquiry_type",
+      status: "status",
+      notes: "notes",
+      message: "message",
+    };
 
-  enquiries[index] = updated;
-  saveDataFile(enquiries);
-  return updated;
+    for (const [key, val] of Object.entries(data)) {
+      if (key === "id" || key === "createdAt") continue;
+      const col = columnMapping[key];
+      if (col && val !== undefined) {
+        fields.push(`${col} = $${paramIndex}`);
+        values.push(val);
+        paramIndex++;
+      }
+    }
+
+    fields.push(`updated_at = NOW()`);
+    values.push(id);
+
+    const sql = `
+      UPDATE enquiries
+      SET ${fields.join(", ")}
+      WHERE id = $${paramIndex}
+      RETURNING *;
+    `;
+
+    const res = await query(sql, values);
+    if (res.rows.length === 0) return null;
+
+    const updated = mapRowToEnquiry(res.rows[0]);
+
+    // Keep JSON fallback in sync
+    try {
+      const list = getJsonFallback();
+      const idx = list.findIndex((e) => e.id === id);
+      if (idx !== -1) {
+        list[idx] = updated;
+        fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2), "utf-8");
+      }
+    } catch (e) {
+      console.error("Sync to JSON fallback error on enquiry update:", e);
+    }
+
+    return updated;
+  } catch (error) {
+    console.error("PostgreSQL updateEnquiry error:", error);
+    throw error;
+  }
 }
 
 export async function deleteEnquiry(id: string): Promise<boolean> {
-  const enquiries = ensureDataFile();
-  const initialLength = enquiries.length;
-  const filtered = enquiries.filter((e) => e.id !== id);
-  if (filtered.length === initialLength) return false;
+  try {
+    const res = await query("DELETE FROM enquiries WHERE id = $1 RETURNING id;", [id]);
+    const deleted = res.rows.length > 0;
 
-  saveDataFile(filtered);
-  return true;
+    try {
+      const list = getJsonFallback();
+      const filtered = list.filter((e) => e.id !== id);
+      if (filtered.length !== list.length) {
+        fs.writeFileSync(DATA_FILE, JSON.stringify(filtered, null, 2), "utf-8");
+      }
+    } catch (e) {
+      console.error("Sync to JSON fallback error on enquiry delete:", e);
+    }
+
+    return deleted;
+  } catch (error) {
+    console.error("PostgreSQL deleteEnquiry error:", error);
+    throw error;
+  }
 }
 
 export async function getEnquiryStats(): Promise<EnquiryStats> {
-  const enquiries = ensureDataFile();
-  return {
-    total: enquiries.length,
-    newCount: enquiries.filter((e) => e.status === "New").length,
-    contactedCount: enquiries.filter((e) => e.status === "Contacted").length,
-    followUpCount: enquiries.filter((e) => e.status === "Follow-up").length,
-    inProgressCount: enquiries.filter((e) => e.status === "In Progress").length,
-    convertedCount: enquiries.filter((e) => e.status === "Converted").length,
-    closedCount: enquiries.filter((e) => e.status === "Closed").length,
-  };
+  try {
+    const res = await query<{
+      total: string;
+      new_count: string;
+      contacted_count: string;
+      follow_up_count: string;
+      in_progress_count: string;
+      converted_count: string;
+      closed_count: string;
+    }>(`
+      SELECT
+        COUNT(*)::text AS total,
+        COUNT(*) FILTER (WHERE status = 'New')::text AS new_count,
+        COUNT(*) FILTER (WHERE status = 'Contacted')::text AS contacted_count,
+        COUNT(*) FILTER (WHERE status = 'Follow-up')::text AS follow_up_count,
+        COUNT(*) FILTER (WHERE status = 'In Progress')::text AS in_progress_count,
+        COUNT(*) FILTER (WHERE status = 'Converted')::text AS converted_count,
+        COUNT(*) FILTER (WHERE status = 'Closed')::text AS closed_count
+      FROM enquiries;
+    `);
+
+    const row = res.rows[0];
+    return {
+      total: parseInt(row?.total || "0", 10),
+      newCount: parseInt(row?.new_count || "0", 10),
+      contactedCount: parseInt(row?.contacted_count || "0", 10),
+      followUpCount: parseInt(row?.follow_up_count || "0", 10),
+      inProgressCount: parseInt(row?.in_progress_count || "0", 10),
+      convertedCount: parseInt(row?.converted_count || "0", 10),
+      closedCount: parseInt(row?.closed_count || "0", 10),
+    };
+  } catch (error) {
+    console.error("PostgreSQL getEnquiryStats error:", error);
+    const list = getJsonFallback();
+    return {
+      total: list.length,
+      newCount: list.filter((e) => e.status === "New").length,
+      contactedCount: list.filter((e) => e.status === "Contacted").length,
+      followUpCount: list.filter((e) => e.status === "Follow-up").length,
+      inProgressCount: list.filter((e) => e.status === "In Progress").length,
+      convertedCount: list.filter((e) => e.status === "Converted").length,
+      closedCount: list.filter((e) => e.status === "Closed").length,
+    };
+  }
 }
 
 export function exportEnquiriesCSV(enquiries: PropertyEnquiry[]): string {

@@ -18,7 +18,7 @@ export default async function AdminPropertiesListPage() {
           Property Management Table
         </h1>
         <p className="text-xs text-[#B8B8B8] mt-1">
-          Search, filter, edit, delete, and control publication status of properties across Meerut.
+          Search, filter, edit, delete, and control publication status of properties across Moradabad, Noida, Hapur, Delhi, and prime NCR locations.
         </p>
       </div>
 
